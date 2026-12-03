@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TwoFF Panel</title>
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2a2f3a;--text:#e8eaf0;--mute:#8b92a3;
+  --acc:#7c9cff;--good:#3ecf8e;--bad:#ff6b6b;--warn:#f5b84b;--r:14px;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.hide{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(15,17,21,.92);backdrop-filter:blur(8px);z-index:5}
+header h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.2px;flex:1}
+header h1 span{color:var(--acc)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+.btn:hover{border-color:#3a4150}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:7px 10px;cursor:pointer;color:var(--mute)}
+.seg button.on{background:var(--acc);color:#0b0d12;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
+.dot.live{background:var(--good);box-shadow:0 0 0 4px rgba(62,207,142,.15)}
+h2{font-size:13px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.6px;margin:22px 0 10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.kpi .l{color:var(--mute);font-size:12px}
+.kpi .v{font:600 22px/1.2 var(--mono);margin-top:6px}
+.kpi .s{color:var(--mute);font-size:11px;margin-top:4px}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1.6fr 1fr;gap:10px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;min-width:0}
+.feed{max-height:330px;overflow:auto;margin:-4px -6px}
+.fi{display:flex;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line)}
+.fi:last-child{border:0}
+.fi .t{flex:1;min-width:0}
+.fi .t b{font-weight:600}
+.fi .d{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi .tm{color:var(--mute);font:12px var(--mono);white-space:nowrap}
+.fi.new{animation:flash 1.6s ease}
+@keyframes flash{from{background:rgba(124,156,255,.18)}to{background:transparent}}
+.tbl{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:12px;position:sticky;top:0;background:var(--panel)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--panel)}
+td{font-family:var(--mono);font-size:13px}
+td:first-child{font-family:Inter,sans-serif;font-weight:500}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font:600 11px Inter,sans-serif}
+.pill.good{background:rgba(62,207,142,.14)}.pill.bad{background:rgba(255,107,107,.14)}
+.note{color:var(--mute);font-size:12px;margin-top:8px}
+.empty{color:var(--mute);padding:18px 4px;text-align:center}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+#login .box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;max-width:360px;width:100%;text-align:center}
+#login h1{margin:0 0 6px;font-size:20px}
+#login p{color:var(--mute);margin:0 0 18px}
+#msg{color:var(--bad);margin-top:12px;font-size:13px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:0;width:min(760px,96vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dh{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.dh b{flex:1}
+.db{padding:16px;overflow:auto;max-height:calc(90vh - 60px)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;flex-wrap:wrap}
+.row label{flex:1;min-width:180px}
+input[type=text],input[type=number]{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+.gtbl td{font-family:Inter,sans-serif;padding:6px}
+.gtbl input{min-width:110px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 14px;border-radius:10px;z-index:50}
+</style>
+</head>
+<body>
+
+<div id="login" class="hide">
+  <div class="box">
+    <h1>TwoFF <span style="color:var(--acc)">Panel</span></h1>
+    <p>Sadece yetkili hesap girebilir.</p>
+    <button class="btn pri" id="gbtn" style="width:100%">Google ile giriş yap</button>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <header>
+    <span class="dot" id="live" title="Canlı bağlantı"></span>
+    <h1>TwoFF <span>Panel</span></h1>
+    <div class="seg" id="period">
+      <button data-d="7">7 gün</button><button data-d="30" class="on">30 gün</button>
+    </div>
+    <button class="btn" id="syncBtn" title="Verileri şimdi çek">↻</button>
+    <button class="btn" id="setBtn" title="Ayarlar">⚙</button>
+  </header>
+
+  <div class="wrap">
+    <h2>Bugün</h2>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid2" style="margin-top:10px">
+      <div class="card">
+        <h2 style="margin-top:0">Gelir ve harcama</h2>
+        <div style="height:260px"><canvas id="chart"></canvas></div>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0">Canlı akış</h2>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+
+    <h2>Oyunlar <span id="plabel" style="text-transform:none;letter-spacing:0"></span></h2>
+    <div class="card tbl"><table id="gtable"></table></div>
+    <div class="note">Kalan = first open − kaldıran (aynı dönemde). First open'a organik kullanıcılar da dahildir. Gelir = AdMob tahmini + satın almalar (fiyatı girilen ürünler).</div>
+
+    <h2>Google Ads kampanyaları</h2>
+    <div class="card tbl"><table id="ctable"></table></div>
+    <div class="note" id="adsNote"></div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <div class="dh"><b>Ayarlar</b><button class="btn" onclick="dlg.close()">✕</button></div>
+  <div class="db">
+    <h2 style="margin-top:0">Bu cihazda bildirim</h2>
+    <div class="row">
+      <button class="btn pri" id="pushBtn">Bildirimleri aç</button>
+      <button class="btn" id="testBtn">Test bildirimi gönder</button>
+      <span class="note" id="pushState"></span>
+    </div>
+
+    <h2>Ne zaman bildirim gelsin</h2>
+    <div class="row"><label>Yeni kullanıcı (first open)</label><input type="checkbox" data-s="notify_first_open"></div>
+    <div class="row"><label>Uygulamaya giriş</label><input type="checkbox" data-s="notify_session"></div>
+    <div class="row"><label>Satın alma</label><input type="checkbox" data-s="notify_purchase"></div>
+    <div class="row"><label>Kampanya bütçesi doluyor</label><input type="checkbox" data-s="notify_budget"></div>
+    <div class="row"><label>Günlük reklam geliri eşiği geçince</label><input type="checkbox" data-s="notify_revenue"></div>
+    <div class="row"><label>Günlük gelir eşiği (₺)</label><input type="number" min="0" step="1" data-s="revenue_threshold" style="max-width:140px"></div>
+    <div class="row"><button class="btn pri" id="saveSet">Kaydet</button></div>
+
+    <h2>Oyunlar</h2>
+    <div class="note" style="margin:-4px 0 8px">AdMob'daki uygulamalar otomatik eklenir. Canlı bildirim için her oyuna Firebase'in <b>GA4 property ID</b>'sini gir. Aynı Firebase projesinde birden çok uygulama varsa <b>stream ID</b>'yi de gir.</div>
+    <div class="tbl"><table class="gtbl" id="gedit"></table></div>
+    <div class="row">
+      <button class="btn" id="addGame">+ Oyun ekle</button>
+      <button class="btn pri" id="saveGames">Oyunları kaydet</button>
+    </div>
+
+    <h2>Hesap</h2>
+    <div class="row"><span class="note" id="who"></span><button class="btn" id="logout">Çıkış</button></div>
+  </div>
+</dialog>
+
+<script>
+// ===== AYARLAR =====
+const SUPABASE_URL = 'https://rnownypwoxywallcwcfs.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_FCfWqFOkXi06useNQ5uZUQ_cYdmj4vn';  // Supabase > Project Settings > API Keys > Publishable key
+const VAPID_PUBLIC = 'BAHv83Cn5ltgpG2E-fLIzcpXIaghDSWTypPBy-4DB2RKgTMIqtfiJBHJlrKclW-laBuUO96ndNBEKdRqy-9wckM';
+const OWNER = 'gamestwoff@gmail.com';
+// ===================
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const TZ = 'Europe/Istanbul';
+const dayStr = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+const tl = n => (n == null || !isFinite(n)) ? '—' : n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
+const num = n => (n == null || !isFinite(n)) ? '—' : Math.round(n).toLocaleString('tr-TR');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.append(e); setTimeout(() => e.remove(), 3000); };
+
+let PERIOD = 30, D = {}, chart, channel, booted = false;
+
+// ---------- giriş ----------
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  const email = (session?.user?.email || '').toLowerCase();
+  if (!session) return showLogin();
+  if (email !== OWNER) { await sb.auth.signOut(); return showLogin('Bu hesabın yetkisi yok: ' + email); }
+  if (booted) return; booted = true;
+  $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+  $('#who').textContent = email;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  await loadAll();
+  live();
+  setInterval(loadAll, 5 * 60 * 1000);
+}
+function showLogin(m) {
+  $('#app').classList.add('hide'); $('#login').classList.remove('hide');
+  const p = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
+  $('#msg').textContent = m || p.get('error_description') || '';
+}
+$('#gbtn').onclick = () => sb.auth.signInWithOAuth({
+  provider: 'google',
+  options: { redirectTo: location.origin + location.pathname, queryParams: { login_hint: OWNER, prompt: 'select_account' } }
+});
+$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+// ---------- veri ----------
+async function loadAll() {
+  const since = dayStr(new Date(Date.now() - 34 * 864e5));
+  const todayStart = dayStr() + 'T00:00:00+03:00';
+  const q = (t, sel = '*') => sb.from(t).select(sel);
+  const [games, ga, adm, ads, buys, prices, feed, todayFeed] = await Promise.all([
+    q('games').order('name'),
+    q('ga_daily').gte('date', since),
+    q('admob_daily').gte('date', since),
+    q('ads_daily').gte('date', since),
+    q('purchases').gte('ts', since + 'T00:00:00+03:00'),
+    q('product_prices'),
+    q('feed').order('ts', { ascending: false }).limit(60),
+    q('feed', 'kind,cnt').gte('ts', todayStart).in('kind', ['first_open', 'session'])
+  ]);
+  const err = [games, ga, adm, ads, buys, prices, feed, todayFeed].find(r => r.error);
+  if (err) { toast('Veri hatası: ' + err.error.message); return; }
+  D = { games: games.data, ga: ga.data, adm: adm.data, ads: ads.data, buys: buys.data,
+        prices: Object.fromEntries(prices.data.map(p => [p.sku, +p.price_try])),
+        feed: feed.data, todayFeed: todayFeed.data };
+  render();
+}
+
+function isBuy(b) { return b.kind === 'inapp' ? b.notification_type === 1 : [2, 4].includes(b.notification_type); }
+const bDate = b => dayStr(new Date(b.ts));
+
+function render() {
+  const today = dayStr();
+  const from = dayStr(new Date(Date.now() - (PERIOD - 1) * 864e5));
+  const inP = d => d >= from && d <= today;
+  $('#plabel').textContent = `· son ${PERIOD} gün`;
+
+  // KPI
+  const admT = D.adm.filter(r => r.date === today).reduce((a, r) => a + +r.earnings, 0);
+  const buysT = D.buys.filter(b => isBuy(b) && bDate(b) === today);
+  const iapT = buysT.reduce((a, b) => a + (D.prices[b.sku] || 0), 0);
+  const adsT = D.ads.filter(r => r.date === today).reduce((a, r) => a + +r.cost, 0);
+  const foT = D.todayFeed.filter(f => f.kind === 'first_open').reduce((a, f) => a + f.cnt, 0);
+  const seT = D.todayFeed.filter(f => f.kind === 'session').reduce((a, f) => a + f.cnt, 0);
+  const auT = D.ga.filter(r => r.date === today).reduce((a, r) => a + r.active_users, 0);
+  const net = admT + iapT - adsT;
+  const admUpd = D.adm.reduce((m, r) => r.updated_at > m ? r.updated_at : m, '');
+  $('#kpis').innerHTML = [
+    ['Reklam geliri', tl(admT), admUpd ? 'AdMob · ' + new Date(admUpd).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : 'AdMob tahmini'],
+    ['Satın alma', buysT.length + ' adet', iapT ? tl(iapT) : 'fiyat girilmemiş olabilir'],
+    ['Ads harcaması', tl(adsT), 'saatlik güncellenir'],
+    ['Net', `<span class="${net >= 0 ? 'good' : 'bad'}">${tl(net)}</span>`, 'gelir − harcama'],
+    ['Yeni kullanıcı', num(foT), 'canlı · first open'],
+    ['Giriş', num(seT), auT ? `aktif kullanıcı (GA): ${num(auT)}` : 'canlı · oturum']
+  ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+
+  // oyun tablosu
+  const rows = D.games.filter(g => g.active).map(g => {
+    const ga = D.ga.filter(r => r.game_id === g.id && inP(r.date));
+    const fo = ga.reduce((a, r) => a + r.first_open, 0), rm = ga.reduce((a, r) => a + r.app_remove, 0);
+    const kalan = Math.max(fo - rm, 0);
+    const ads = D.ads.filter(r => g.package_name && r.package_name === g.package_name && inP(r.date));
+    const spend = ads.reduce((a, r) => a + +r.cost, 0), conv = ads.reduce((a, r) => a + +r.conversions, 0);
+    const adRev = D.adm.filter(r => r.admob_app_id === g.admob_app_id && inP(r.date)).reduce((a, r) => a + +r.earnings, 0);
+    const iap = D.buys.filter(b => isBuy(b) && b.package_name === g.package_name && inP(bDate(b))).reduce((a, b) => a + (D.prices[b.sku] || 0), 0);
+    const rev = adRev + iap;
+    return { g, fo, rm, kalan, spend, conv, cpi: conv ? spend / conv : null, cpk: kalan && spend ? spend / kalan : null,
+             rpk: kalan ? rev / kalan : null, rev, profit: rev - spend, hasGa: !!g.ga_property_id };
+  }).sort((a, b) => b.rev - a.rev || b.spend - a.spend);
+
+  const tot = rows.reduce((t, r) => { for (const k of ['fo', 'rm', 'kalan', 'spend', 'conv', 'rev', 'profit']) t[k] += r[k]; return t; },
+    { fo: 0, rm: 0, kalan: 0, spend: 0, conv: 0, rev: 0, profit: 0 });
+  const status = r => r.spend === 0 && r.rev === 0 ? '<span class="note">—</span>'
+    : `<span class="pill ${r.profit >= 0 ? 'good' : 'bad'}">${r.profit >= 0 ? 'Kâr' : 'Zarar'} ${tl(r.profit)}</span>`;
+  const need = r => r.cpk == null ? '—' : `<span class="${r.rpk >= r.cpk ? 'good' : 'bad'}">${tl(r.rpk)}</span> / ${tl(r.cpk)}`;
+  $('#gtable').innerHTML = `<tr><th>Oyun</th><th>Yeni (first open)</th><th>Kaldıran</th><th>Kalan</th><th>Ads harcama</th><th>Dönüşüm</th><th>CPI</th><th>Kalan başı gelir / gereken</th><th>Gelir</th><th>Durum</th></tr>` +
+    (rows.length ? rows.map(r => `<tr>
+      <td>${esc(r.g.name)}${r.hasGa ? '' : ' <span class="note" title="GA property girilmedi">· GA yok</span>'}</td>
+      <td>${num(r.fo)}</td><td>${num(r.rm)}</td><td>${num(r.kalan)}</td>
+      <td>${tl(r.spend)}</td><td>${num(r.conv)}</td><td>${tl(r.cpi)}</td><td>${need(r)}</td>
+      <td>${tl(r.rev)}</td><td>${status(r)}</td></tr>`).join('') +
+      `<tr><td><b>Toplam</b></td><td>${num(tot.fo)}</td><td>${num(tot.rm)}</td><td>${num(tot.kalan)}</td><td>${tl(tot.spend)}</td><td>${num(tot.conv)}</td>
+       <td>${tl(tot.conv ? tot.spend / tot.conv : null)}</td><td>${tot.kalan && tot.spend ? tl(tot.rev / tot.kalan) + ' / ' + tl(tot.spend / tot.kalan) : '—'}</td><td>${tl(tot.rev)}</td>
+       <td>${status({ ...tot })}</td></tr>`
+    : `<tr><td colspan="10" class="empty">Henüz oyun yok. AdMob bağlanınca otomatik gelir.</td></tr>`);
+
+  // kampanyalar
+  const camp = {};
+  for (const r of D.ads.filter(r => inP(r.date))) {
+    const c = camp[r.campaign_id] ??= { name: r.campaign_name, pkg: r.package_name, cost: 0, conv: 0, clicks: 0, imp: 0, budget: null, todayCost: 0 };
+    c.cost += +r.cost; c.conv += +r.conversions; c.clicks += +r.clicks; c.imp += +r.impressions;
+    if (r.date === today) { c.todayCost = +r.cost; c.budget = r.budget; }
+  }
+  const cl = Object.values(camp).sort((a, b) => b.cost - a.cost);
+  const gname = p => D.games.find(g => g.package_name === p)?.name || p || '—';
+  $('#ctable').innerHTML = `<tr><th>Kampanya</th><th>Oyun</th><th>Harcama</th><th>Dönüşüm</th><th>CPI</th><th>Tıklama</th><th>Bugün / bütçe</th></tr>` +
+    (cl.length ? cl.map(c => `<tr><td>${esc(c.name)}</td><td style="font-family:Inter">${esc(gname(c.pkg))}</td><td>${tl(c.cost)}</td><td>${num(c.conv)}</td>
+      <td>${tl(c.conv ? c.cost / c.conv : null)}</td><td>${num(c.clicks)}</td>
+      <td>${c.budget ? `<span class="${c.todayCost >= c.budget * .95 ? 'bad' : ''}">${tl(c.todayCost)}</span> / ${tl(+c.budget)}` : '—'}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="empty">Ads Script henüz veri göndermedi.</td></tr>`);
+  const cur = [...new Set(D.ads.map(r => r.currency).filter(Boolean))];
+  $('#adsNote').textContent = cur.length && cur.some(c => c !== 'TRY') ? `Uyarı: Ads hesap para birimi ${cur.join(', ')} — tablolar ₺ varsayıyor.` : '';
+
+  renderFeed();
+  renderChart(from, today);
+}
+
+function renderFeed(newId) {
+  $('#feed').innerHTML = D.feed.length ? D.feed.map(f => `<div class="fi ${f.id === newId ? 'new' : ''}">
+      <div class="t"><b>${esc(f.title)}</b>${f.detail ? `<div class="d">${esc(f.detail)}</div>` : ''}</div>
+      <div class="tm">${new Date(f.ts).toLocaleString('tr-TR', { hour: '2-digit', minute: '2-digit', day: dayStr(new Date(f.ts)) === dayStr() ? undefined : '2-digit', month: dayStr(new Date(f.ts)) === dayStr() ? undefined : '2-digit' })}</div>
+    </div>`).join('') : '<div class="empty">Henüz hareket yok.</div>';
+}
+
+function renderChart(from, today) {
+  const days = [];
+  for (let t = Date.parse(from + 'T12:00:00Z'); dayStr(new Date(t)) <= today; t += 864e5) days.push(dayStr(new Date(t)));
+  const sum = (arr, key, f = r => r.date) => days.map(d => arr.filter(r => f(r) === d).reduce((a, r) => a + key(r), 0));
+  const rev = sum(D.adm, r => +r.earnings).map((v, i) => v + D.buys.filter(b => isBuy(b) && bDate(b) === days[i]).reduce((a, b) => a + (D.prices[b.sku] || 0), 0));
+  const spend = sum(D.ads, r => +r.cost);
+  const labels = days.map(d => d.slice(8, 10) + '.' + d.slice(5, 7));
+  const css = getComputedStyle(document.documentElement);
+  const data = { labels, datasets: [
+    { label: 'Gelir', data: rev, backgroundColor: css.getPropertyValue('--good').trim(), borderRadius: 4 },
+    { label: 'Ads harcama', data: spend, backgroundColor: css.getPropertyValue('--bad').trim() + 'cc', borderRadius: 4 }
+  ] };
+  if (chart) { chart.data = data; chart.update(); return; }
+  Chart.defaults.color = '#8b92a3'; Chart.defaults.font.family = 'Inter';
+  chart = new Chart($('#chart'), { type: 'bar', data, options: {
+    maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + tl(c.parsed.y) } } },
+    scales: { x: { grid: { display: false } }, y: { grid: { color: '#2a2f3a' }, ticks: { callback: v => v + ' ₺' } } }
+  } });
+}
+
+// ---------- canlı ----------
+function live() {
+  if (channel) sb.removeChannel(channel);
+  channel = sb.channel('feed').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'feed' }, p => {
+    const f = p.new;
+    D.feed.unshift(f); D.feed = D.feed.slice(0, 60);
+    if (['first_open', 'session'].includes(f.kind)) D.todayFeed.push({ kind: f.kind, cnt: f.cnt });
+    render(); renderFeed(f.id);
+  }).subscribe(s => $('#live').classList.toggle('live', s === 'SUBSCRIBED'));
+}
+
+// ---------- üst butonlar ----------
+document.querySelectorAll('#period button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#period button').forEach(x => x.classList.toggle('on', x === b));
+  PERIOD = +b.dataset.d; render();
+});
+$('#syncBtn').onclick = async () => {
+  $('#syncBtn').disabled = true; toast('Veriler çekiliyor…');
+  const { data, error } = await sb.functions.invoke('panel?job=sync', { body: {} });
+  $('#syncBtn').disabled = false;
+  if (error) return toast('Hata: ' + error.message);
+  const errs = Object.entries(data || {}).filter(([, v]) => v?.error).map(([k, v]) => k + ': ' + v.error);
+  toast(errs.length ? errs.join(' | ') : 'Güncellendi');
+  loadAll();
+};
+
+// ---------- ayarlar ----------
+$('#setBtn').onclick = async () => {
+  const { data } = await sb.from('settings').select('*').eq('id', 1).single();
+  document.querySelectorAll('[data-s]').forEach(i => i.type === 'checkbox' ? i.checked = !!data?.[i.dataset.s] : i.value = data?.[i.dataset.s] ?? '');
+  renderGameEdit(); pushState(); dlg.showModal();
+};
+$('#saveSet').onclick = async () => {
+  const o = { id: 1 };
+  document.querySelectorAll('[data-s]').forEach(i => o[i.dataset.s] = i.type === 'checkbox' ? i.checked : (+i.value || 0));
+  const { error } = await sb.from('settings').upsert(o);
+  toast(error ? 'Hata: ' + error.message : 'Kaydedildi');
+};
+
+let GE = [];
+function renderGameEdit() {
+  GE = D.games.map(g => ({ ...g }));
+  drawGE();
+}
+function drawGE() {
+  $('#gedit').innerHTML = '<tr><th>Ad</th><th>Paket adı</th><th>GA4 property ID</th><th>Stream ID</th><th>Aktif</th></tr>' +
+    GE.map((g, i) => `<tr>
+      <td><input type="text" value="${esc(g.name)}" data-i="${i}" data-k="name"></td>
+      <td><input type="text" value="${esc(g.package_name)}" data-i="${i}" data-k="package_name" placeholder="com.twoff.oyun"></td>
+      <td><input type="text" value="${esc(g.ga_property_id)}" data-i="${i}" data-k="ga_property_id" placeholder="123456789"></td>
+      <td><input type="text" value="${esc(g.ga_stream_id)}" data-i="${i}" data-k="ga_stream_id" placeholder="opsiyonel"></td>
+      <td style="text-align:center"><input type="checkbox" ${g.active !== false ? 'checked' : ''} data-i="${i}" data-k="active"></td></tr>`).join('');
+  $('#gedit').querySelectorAll('input').forEach(inp => inp.oninput = inp.onchange = () => {
+    GE[inp.dataset.i][inp.dataset.k] = inp.type === 'checkbox' ? inp.checked : inp.value.trim() || null;
+  });
+}
+$('#addGame').onclick = () => { GE.push({ name: 'Yeni oyun', package_name: null, ga_property_id: null, ga_stream_id: null, active: true }); drawGE(); };
+$('#saveGames').onclick = async () => {
+  for (const g of GE) {
+    const row = { name: g.name || 'Adsız', package_name: g.package_name || null, ga_property_id: g.ga_property_id || null, ga_stream_id: g.ga_stream_id || null, active: g.active !== false };
+    const orig = D.games.find(x => x.id === g.id);
+    if (orig && (orig.ga_property_id !== row.ga_property_id || orig.ga_stream_id !== row.ga_stream_id)) row.rt_init = false;
+    const { error } = g.id ? await sb.from('games').update(row).eq('id', g.id) : await sb.from('games').insert(row);
+    if (error) return toast('Hata (' + row.name + '): ' + error.message);
+  }
+  toast('Oyunlar kaydedildi'); await loadAll(); renderGameEdit();
+};
+
+// ---------- push ----------
+function b64ToU8(s) { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function pushState() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return $('#pushState').textContent = 'Bu tarayıcı bildirim desteklemiyor.';
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  $('#pushState').textContent = sub ? 'Bu cihazda açık ✓' : (Notification.permission === 'denied' ? 'Tarayıcıda engellenmiş — site ayarlarından izin ver.' : 'Kapalı');
+}
+$('#pushBtn').onclick = async () => {
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    if (await Notification.requestPermission() !== 'granted') return pushState();
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) });
+    const { error } = await sb.from('push_subs').upsert({ endpoint: sub.endpoint, sub: sub.toJSON() });
+    toast(error ? 'Hata: ' + error.message : 'Bildirimler açıldı'); pushState();
+  } catch (e) { toast('Hata: ' + e.message); }
+};
+$('#testBtn').onclick = async () => {
+  const { error } = await sb.functions.invoke('panel?job=test', { body: {} });
+  toast(error ? 'Hata: ' + error.message : 'Gönderildi');
+};
+
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !booted) boot(); });
+boot();
+</script>
+</body>
+</html>
