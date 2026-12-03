@@ -239,7 +239,9 @@ function render() {
   $('#plabel').textContent = `· son ${PERIOD} gün`;
 
   // KPI
-  const admT = D.adm.filter(r => r.date === today).reduce((a, r) => a + +r.earnings, 0);
+  // AdMob günü Los Angeles saatine göre değişir (TR 11:00)
+  const admDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+  const admT = D.adm.filter(r => r.date === admDay).reduce((a, r) => a + +r.earnings, 0);
   const buysT = D.buys.filter(b => isBuy(b) && bDate(b) === today);
   const iapT = buysT.reduce((a, b) => a + (D.prices[b.sku] || 0), 0);
   const adsT = D.ads.filter(r => r.date === today).reduce((a, r) => a + +r.cost, 0);
@@ -248,11 +250,11 @@ function render() {
   const auT = D.ga.filter(r => r.date === today).reduce((a, r) => a + r.active_users, 0);
   const net = admT + iapT - adsT;
   const admUpd = D.adm.reduce((m, r) => r.updated_at > m ? r.updated_at : m, '');
-  const monthStart = today.slice(0, 8) + '01';
-  const admM = D.adm.filter(r => r.date >= monthStart && r.date <= today).reduce((a, r) => a + +r.earnings, 0);
-  const monthName = new Date(today + 'T12:00:00').toLocaleDateString('tr-TR', { month: 'long' });
+  const monthStart = admDay.slice(0, 8) + '01';
+  const admM = D.adm.filter(r => r.date >= monthStart && r.date <= admDay).reduce((a, r) => a + +r.earnings, 0);
+  const monthName = new Date(admDay + 'T12:00:00').toLocaleDateString('tr-TR', { month: 'long' });
   $('#kpis').innerHTML = [
-    ['Reklam geliri', tl(admT), admUpd ? 'AdMob · ' + new Date(admUpd).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : 'AdMob tahmini'],
+    ['Reklam geliri', tl(admT), admUpd ? 'AdMob · ' + new Date(admUpd).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + ' · gün 11:00\'de döner' : 'AdMob tahmini'],
     ['Bu ay reklam geliri', tl(admM), `${monthName} · AdMob tahmini`],
     ['Satın alma', buysT.length + ' adet', iapT ? tl(iapT) : 'fiyat girilmemiş olabilir'],
     ['Ads harcaması', tl(adsT), 'saatlik güncellenir'],
